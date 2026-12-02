@@ -1,47 +1,34 @@
-# Battery Monitoring App
+# Ghost Drain Hunter | Android Battery Monitoring
 
-An Android app that measures how much battery a phone loses while its screen is off. It shows the battery level before and after each session, the elapsed time, and the estimated drain in percentage points per hour.
+An offline Android app for measuring battery loss while the screen is off. Start monitoring, lock the phone, and wake it later to see how many percentage points the device lost per hour.
 
-I contributed Android monitoring, local storage, and integration to **Ghost Drain Hunter**, a three-person DAEMON HOUR hackathon project. This repository packages the team's final implementation for my portfolio. Prithvi developed the drain analysis and its unit tests. Adithya built the Compose dashboard and verified the app on an emulator.
+## Try the main flow
 
-## Problem statement
+1. Launch the app, unplug the device, and tap **Start Monitoring**.
+2. Turn the screen off, then wake it after a test interval.
+3. Compare the before/after readings, elapsed time, and hourly estimate. Adjust the threshold slider to see when the latest reading triggers an alert.
+4. Repeat the cycle and reopen the app to review history. The app stores up to 30 sessions locally.
 
-Record the battery percentage and time when the screen turns off and when it turns back on. Calculate how many battery percentage points were lost per hour and flag sessions above a threshold. Bonus goal: keep a history of screen-off sessions.
+For example, a drop from 80% to 78% in 30 minutes is **4 percentage points per hour**. Whole-percent readings make very short intervals noisy. The app measures device-wide loss, not which app or process caused it. The dashboard does not show a live battery reading, and charging or invalid readings are excluded from the displayed drain history.
 
-## Try it
+## How it works
 
-1. Open the app and tap **Start Monitoring**.
-2. Unplug the device, turn the screen off, and turn it back on after a while.
-3. Open the dashboard to see the readings, duration, and hourly estimate. Adjust the alert threshold with the slider and review earlier sessions below.
+- [Monitoring service](app/src/main/java/com/daemonhour/ghostdrain/BatteryMonitorService.kt) listens for screen and charging events in an Android foreground service and captures battery samples.
+- [Drain analyzer](app/src/main/java/com/daemonhour/ghostdrain/domain/DrainInsights.kt) uses monotonic elapsed time, excludes invalid and charging sessions, and flags short samples in the domain model.
+- [Local repository](app/src/main/java/com/daemonhour/ghostdrain/DrainRepository.kt) persists readings and the selected threshold in SharedPreferences. No account, server, or API key is needed.
+- [Compose route](app/src/main/java/com/daemonhour/ghostdrain/ui/screens/GhostDrainRoute.kt) adapts valid sessions for the dashboard. The current UI recomputes displayed rates from wall-clock timestamps and flags readings at or above the threshold; the domain analyzer uses a strict above-threshold rule. The optional suspected-cause logic is not connected to the UI.
 
-## Design decisions
+## Build and test
 
-| Question | Answer |
+Install Android Studio with a JDK 17 Gradle runtime and Android SDK 35. The app supports Android 8.0 (API 26) or later. Open the cloned folder, sync Gradle, and run **app** on a phone or emulator.
+
+| Platform | Build the debug APK and run the JVM tests |
 | --- | --- |
-| What makes it useful? | Each entry shows exactly when the drain occurred and how much battery was lost. The history makes it easy to compare individual screen-off periods, such as a short break and an overnight session. |
-| How is the rate calculated? | Divide the battery percentage points lost by the elapsed hours. A drop from 80% to 78% over 30 minutes gives 4 percentage points per hour. |
-| Why can a short session show a large rate? | Android supplies whole-percent readings. A one-point change over a few seconds can produce a large hourly estimate, so the app marks short sessions. Charging sessions and invalid readings are handled separately. |
-| Which APIs does it use? | A foreground service reacts to Android screen-off and screen-on broadcasts. It reads Android's battery level and charging state and measures duration with Android's elapsed-time clock. |
-| Which database does it use? | Android SharedPreferences stores recent session history as JSON on the phone. The app works offline and requires no external API key or account. |
-| Why Kotlin and Compose? | Kotlin gives the app direct access to Android APIs. Jetpack Compose and Material 3 render the monitor state, adjustable threshold, alert, and history in one dashboard. |
-| Can it identify the app draining the battery? | The measurements describe device-wide battery loss during a screen-off session. Identifying the responsible app would require additional data. |
+| Windows PowerShell | `.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest` |
+| macOS/Linux | `bash ./gradlew :app:assembleDebug :app:testDebugUnitTest` |
 
-## Build and run
+The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The [drain tests](app/src/test/java/com/daemonhour/ghostdrain/domain/DrainInsightsTest.kt) cover rate calculation, the exact threshold, charging, invalid readings, and short intervals. These are logic tests, not an on-device test. For a device smoke check, run the screen-off/on flow above and confirm a valid session still appears after reopening the app.
 
-Use Android Studio with JDK 17 and Android SDK 35. The app runs on Android 8.0 (API 26) or later. Open the repository folder, sync Gradle, select a device or emulator, and run the app.
+## Team and contribution
 
-On Windows, build the debug APK and run unit tests with:
-
-```powershell
-.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest
-```
-
-On macOS or Linux, run:
-
-```sh
-./gradlew :app:assembleDebug :app:testDebugUnitTest
-```
-
-The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
-
-The team built and tested the original application at revision `7012d7f` and ran a screen-off/on cycle on an Android emulator. One demo session recorded a drop from 99% to 98% and displayed the high-drain alert. [Tested source revision](https://github.com/Kaushik-web-arch/DAEMON-HOUR/tree/7012d7fa10b72e94f5b52b62cd5ba442542e0fc3)
+Built by a three-person team for DAEMON HOUR. I contributed the Android monitoring service, local storage, and integration. Prithvi developed the drain analysis and unit tests. Adithya built the Compose dashboard and checked the original submission on an emulator. This repository is a portfolio copy of the team project. See [copyright and attribution](COPYRIGHT.md).
